@@ -9,7 +9,6 @@ import pytest
 
 from constants import COL_CLONOTYPE, COL_CONC_STR, COL_CONC_VAL
 from output_build import (
-    COL_AA_KEY,
     FITTED_MEAN_BIN_SCHEMA,
     PER_CLONOTYPE_SCHEMA,
     add_log10_kd,
@@ -20,6 +19,7 @@ from output_build import (
     curve_variants,
     flag_kd_out_of_range,
 )
+from synonymous import COL_AA
 
 
 def _per_clonotype(kd):
@@ -194,7 +194,7 @@ def _aa_curve_inputs():
             "fittedMeanBin": [fitted_value[r[0]] + (1.0 if r[1] == "B" else 0.0) for r in rows],
         }
     ).filter(~((pl.col(COL_CLONOTYPE) == "n2") & (pl.col("replicate") == "B")))
-    link = pl.DataFrame({COL_CLONOTYPE: ["n1", "n2", "n3", "n9"], COL_AA_KEY: ["a1", "a1", "a2", "a2"]})
+    link = pl.DataFrame({COL_CLONOTYPE: ["n1", "n2", "n3", "n9"], COL_AA: ["a1", "a1", "a2", "a2"]})
     conc = pl.DataFrame({COL_CONC_STR: ["1e-9", "1e-8"], COL_CONC_VAL: [1e-9, 1e-8]})
     return fitted, link, conc
 
@@ -228,13 +228,13 @@ class TestCurveVariants:
 
 def _aa_per_variant(se: float | None = 0.2):
     return pl.DataFrame(
-        {COL_AA_KEY: ["a1", "a2"], "kd": [3e-9, None], "kdLog10Se": [se, None]},
-        schema={COL_AA_KEY: pl.Utf8, "kd": pl.Float64, "kdLog10Se": pl.Float64},
+        {COL_AA: ["a1", "a2"], "kd": [3e-9, None], "kdLog10Se": [se, None]},
+        schema={COL_AA: pl.Utf8, "kd": pl.Float64, "kdLog10Se": pl.Float64},
     )
 
 
 def _aa_per_replicate():
-    return pl.DataFrame({COL_AA_KEY: ["a1", "a1", "a2"], "replicate": ["A", "B", "A"], "kd": [1e-9, 5e-9, None]})
+    return pl.DataFrame({COL_AA: ["a1", "a1", "a2"], "replicate": ["A", "B", "A"], "kd": [1e-9, 5e-9, None]})
 
 
 def _sloped_inputs():
@@ -286,7 +286,7 @@ class TestAaKdMarks:
 
     def test_a_kd_outside_the_concentrations_keeps_its_side_of_the_band(self):
         per_variant = _aa_per_variant(se=0.5).with_columns(
-            pl.when(pl.col(COL_AA_KEY) == "a1").then(1e-7).otherwise(pl.col("kd")).alias("kd")
+            pl.when(pl.col(COL_AA) == "a1").then(1e-7).otherwise(pl.col("kd")).alias("kd")
         )
         # Kd,app is above every concentration: the band runs from one SE below it to Kd,app.
         xs = self._range_xs(per_variant)

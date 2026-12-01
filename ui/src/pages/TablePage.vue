@@ -149,9 +149,9 @@ watch(
     if (key === undefined) return;
     // Unmounts a grid shown on the error, so it remounts on the seeded state.
     seededSource.value = undefined;
-    let hidden;
+    let read;
     try {
-      hidden = await readDefaultHiddenColumns(handle, key, out.value?.columnsMeta);
+      read = await readDefaultHiddenColumns(handle, key, out.value?.columnsMeta);
     } catch (e) {
       // The table still opens, without the empty columns hidden.
       if (!stale) {
@@ -160,12 +160,28 @@ watch(
       }
       throw e;
     }
-    if (stale || hidden === undefined) return;
-    if (hidden.length > 0) {
-      app.model.data.replicateDrilldownTableState = seededTableState(sourceId, hidden);
+    if (stale) return;
+    switch (read.type) {
+      case "otherVariant":
+        // The row's own table is still to come.
+        return;
+      case "noRows":
+        // Shows the empty table, and still seeds the row if its own table arrives: an empty table
+        // may be the previous row's.
+        seededSource.value = sourceId;
+        return;
+      case "hidden":
+        if (read.columns.length > 0) {
+          app.model.data.replicateDrilldownTableState = seededTableState(sourceId, read.columns);
+        }
+        seedFor = undefined;
+        seededSource.value = sourceId;
+        return;
+      default: {
+        const unhandled: never = read;
+        throw new Error(`Unhandled replicate table read: ${JSON.stringify(unhandled)}`);
+      }
     }
-    seedFor = undefined;
-    seededSource.value = sourceId;
   },
   { immediate: true },
 );
@@ -183,20 +199,25 @@ const drilldownReady = computed(() => {
 
 // The panel title names the variant, read from the drill-down table's hidden label column.
 const drilldownVariantLabel = ref<string>();
+// Watches the row too: the output still holds the previous row's table until the model recomputes
+// it, and that table's label must not name the new row.
 watch(
-  () => {
-    const out = app.model.outputs.replicateDrilldownTable;
-    return out?.ok ? out.value?.fullTableHandle : undefined;
-  },
-  async (handle) => {
+  [
+    openRowKey,
+    () => {
+      const out = app.model.outputs.replicateDrilldownTable;
+      return out?.ok ? out.value?.fullTableHandle : undefined;
+    },
+  ],
+  async ([key, handle], _old, onCleanup) => {
+    let stale = false;
+    onCleanup(() => {
+      stale = true;
+    });
     drilldownVariantLabel.value = undefined;
-    if (handle === undefined) return;
-    const label = await readTableLabel(handle);
-    // A later selection may have replaced the table while the read was in flight.
-    const current = app.model.outputs.replicateDrilldownTable;
-    if (current?.ok && current.value?.fullTableHandle === handle) {
-      drilldownVariantLabel.value = label;
-    }
+    if (key === undefined || handle === undefined) return;
+    const label = await readTableLabel(handle, key);
+    if (!stale) drilldownVariantLabel.value = label;
   },
   { immediate: true },
 );

@@ -342,30 +342,37 @@ wf.body(func(args) {
 	if !is_undefined(variantNames) {
 		execBuilder.addFile("variant_names.tsv", variantNames.file).arg("--variant-names").arg("variant_names.tsv")
 	}
+	// A small TSV the software reads, filled by `fill(builder)`.
+	keyTable := func(fill) {
+		b := pframes.tsvFileBuilder()
+		fill(b)
+		b.mem("4GiB")
+		b.cpu(1)
+		return b.build()
+	}
+	// [key, distance]: each variant's mutations to its nearest known variant, on `axis`.
+	distanceTable := func(column, axis) {
+		return keyTable(func(b) {
+			b.add(column, { header: "distance" })
+			b.setAxisHeader(axis, "key")
+		})
+	}
 	// The run-quality counts keep the variants that match a known one exactly.
 	knownDistance := variantNamesLib.only(columns.getColumns("knownDistanceNt"), abundanceSpec.axesSpec[1])
 	if is_undefined(knownDistance) {
 		knownDistance = variantNamesLib.only(columns.getColumns("knownDistanceAa"), abundanceSpec.axesSpec[1])
 	}
 	if !is_undefined(knownDistance) {
-		b := pframes.tsvFileBuilder()
-		b.add(knownDistance, { header: "distance" })
-		b.setAxisHeader(abundanceSpec.axesSpec[1], "key")
-		b.mem("4GiB")
-		b.cpu(1)
-		execBuilder.addFile("known_distance.tsv", b.build()).arg("--known-distance").arg("known_distance.tsv")
+		execBuilder.addFile("known_distance.tsv", distanceTable(knownDistance, abundanceSpec.axesSpec[1])).
+			arg("--known-distance").arg("known_distance.tsv")
 	}
 	// Synonymous mode with a list of amino-acid variants only: the software counts the nucleotide
 	// variants that encode a known amino-acid variant.
 	if is_undefined(knownDistance) && syn.synonymous {
 		aaKnownDistance := variantNamesLib.only(columns.getColumns("aaKnownDistance"), syn.aaAxis)
 		if !is_undefined(aaKnownDistance) {
-			b := pframes.tsvFileBuilder()
-			b.add(aaKnownDistance, { header: "distance" })
-			b.setAxisHeader(syn.aaAxis, "key")
-			b.mem("4GiB")
-			b.cpu(1)
-			execBuilder.addFile("known_distance_aa.tsv", b.build()).arg("--known-distance-aa").arg("known_distance_aa.tsv")
+			execBuilder.addFile("known_distance_aa.tsv", distanceTable(aaKnownDistance, syn.aaAxis)).
+				arg("--known-distance-aa").arg("known_distance_aa.tsv")
 		}
 	}
 	aaNames := undefined
@@ -405,13 +412,6 @@ wf.body(func(args) {
 	}
 
 	if syn.synonymous {
-		keyTable := func(fill) {
-			b := pframes.tsvFileBuilder()
-			fill(b)
-			b.mem("4GiB")
-			b.cpu(1)
-			return b.build()
-		}
 		ntAxis := abundanceSpec.axesSpec[1]
 		execBuilder.
 			addFile("nt_to_aa.tsv", keyTable(func(b) {

@@ -14,6 +14,7 @@ from __future__ import annotations
 import polars as pl
 
 from constants import COL_CLONOTYPE, COL_CONC_STR, COL_CONC_VAL, COL_REPLICATE
+from synonymous import COL_AA
 
 PER_CLONOTYPE_SCHEMA: dict[str, pl.DataType] = {
     COL_CLONOTYPE: pl.Utf8,
@@ -121,16 +122,13 @@ CONCENTRATION_VALUE_SCHEMA: dict[str, pl.DataType] = {
 }
 
 
-COL_AA_KEY = "aaKey"
-
-
 def curve_variants(nt_to_aa: pl.DataFrame, fitted: pl.DataFrame) -> pl.DataFrame:
     """Synonymous mode: [clonotypeKey, aaKey] for the nt variants that drew a fitted curve.
 
     `nt_to_aa` is [clonotypeKey, aaKey], one amino-acid variant per nt variant.
     """
     curved = fitted.select(pl.col(COL_CLONOTYPE).cast(pl.Utf8)).unique()
-    link = nt_to_aa.select(pl.col(COL_CLONOTYPE).cast(pl.Utf8), pl.col(COL_AA_KEY).cast(pl.Utf8))
+    link = nt_to_aa.select(pl.col(COL_CLONOTYPE).cast(pl.Utf8), pl.col(COL_AA).cast(pl.Utf8))
     return link.join(curved, on=COL_CLONOTYPE, how="semi").sort(COL_CLONOTYPE)
 
 
@@ -374,10 +372,10 @@ def build_aa_curve_frame(
     names; `per_variant` ([aaKey, kd, kdLog10Se, ...]) and `per_replicate` ([aaKey, replicate, kd,
     ...]) give the Kd,app marks.
     """
-    by = [COL_AA_KEY, COL_REPLICATE, COL_CONC_STR]
+    by = [COL_AA, COL_REPLICATE, COL_CONC_STR]
     # Only a run where nothing was fitted lacks the replicate column.
     fitted = _with_replicate(fitted)
-    link = nt_to_aa.select(pl.col(COL_CLONOTYPE).cast(pl.Utf8), pl.col(COL_AA_KEY).cast(pl.Utf8))
+    link = nt_to_aa.select(pl.col(COL_CLONOTYPE).cast(pl.Utf8), pl.col(COL_AA).cast(pl.Utf8))
     curved = fitted.with_columns(pl.col(COL_CLONOTYPE).cast(pl.Utf8)).join(link, on=COL_CLONOTYPE, how="inner")
     curves = curved.group_by(by).agg(pl.col("fittedMeanBin").mean().alias("curveFittedMeanBin"))
-    return _curve_frame(curves, concentration_value, COL_AA_KEY, per_variant, per_replicate).rename(_AA_CURVE_NAMES)
+    return _curve_frame(curves, concentration_value, COL_AA, per_variant, per_replicate).rename(_AA_CURVE_NAMES)

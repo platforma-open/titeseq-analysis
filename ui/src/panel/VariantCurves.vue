@@ -21,7 +21,7 @@ import type { GraphMakerState, PredefinedGraphOption } from "@milaboratories/gra
 import { GraphMaker } from "@milaboratories/graph-maker";
 import { AxisId, ColumnId } from "@milaboratories/pf-plots";
 import type { PColumnIdAndSpec } from "@platforma-sdk/model";
-import { PlTabs } from "@platforma-sdk/ui-vue";
+import { PL_PLACEHOLDER_TEXTS, PlAlert, PlPlaceholder, PlTabs } from "@platforma-sdk/ui-vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useApp } from "../app";
 import type { CurveChart } from "@platforma-open/platforma-open.titeseq-analysis.model";
@@ -255,6 +255,9 @@ const chartKey = computed(
 // points are dots, so their entries are hidden in the drawn legend, found by their labels. They
 // are the last curves, so the entries above them keep their place. The chart redraws its legend,
 // so the entries are hidden again on each change.
+// Coupled to miplots4 internals (milaboratory/visualizations, `packages/miplots4/src/common/Legend.tsx`):
+// the `miplots-legend-item` test id and the entry text are not a public API. Recheck after a
+// graph-maker bump; remove once graph-maker can leave a curve out of the legend.
 // Null once the chart is taken out of the page, as while the next row loads.
 const chartEl = ref<HTMLElement | null>(null);
 const pointLabels = computed(
@@ -293,17 +296,19 @@ const ready = computed(
 
 <template>
   <div class="titeseq-variant-curves">
-    <div v-if="loadError" class="titeseq-variant-curves-note">
+    <PlAlert v-if="loadError" type="error">
       The variant's curves did not load: {{ loadError }}
-    </div>
-    <div v-else-if="variants === undefined" class="titeseq-variant-curves-note">Loading…</div>
-    <div v-else-if="unlinkedRun" class="titeseq-variant-curves-note">
+    </PlAlert>
+    <PlPlaceholder
+      v-else-if="variants === undefined"
+      variant="graph"
+      :title="PL_PLACEHOLDER_TEXTS.LOADING.title"
+    />
+    <PlAlert v-else-if="unlinkedRun" type="info">
       These results were made before the block showed a variant's curves here. Run the block again
       to see them.
-    </div>
-    <div v-else-if="!ready" class="titeseq-variant-curves-note">
-      No titration curves for this variant.
-    </div>
+    </PlAlert>
+    <PlAlert v-else-if="!ready" type="info">No titration curves for this variant.</PlAlert>
     <template v-else>
       <PlTabs v-if="!aaMode && variantTabs.length > 1" v-model="picked" :options="variantTabs" />
       <div class="titeseq-variant-curves-heading">{{ heading }}</div>
@@ -339,9 +344,5 @@ const ready = computed(
   height: 620px;
   display: flex;
   flex-direction: column;
-}
-.titeseq-variant-curves-note {
-  padding: 16px;
-  color: var(--txt-03);
 }
 </style>

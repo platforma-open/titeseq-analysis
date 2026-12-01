@@ -69,7 +69,6 @@ const defaultOptions = computed((): PredefinedGraphOption<"discrete">[] | undefi
     v-if="column"
     v-model="graphState"
     chart-type="discrete"
-    :data-state-key="app.model.outputs.runQualityPf"
     :p-frame="app.model.outputs.runQualityPf"
     :default-options="defaultOptions"
     :status-text="{

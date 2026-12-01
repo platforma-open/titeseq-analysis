@@ -153,10 +153,6 @@ class TestAllFailedReason:
     def test_no_reason_at_all_is_not_appended(self):
         assert all_failed("all_replicates_failed", [_failed_member(None)]) == "all_replicates_failed"
 
-    def test_levels_of_combination_do_not_stack(self):
-        members = [_failed_member("all_variants_failed: insufficient_points")] * 3
-        assert all_failed("all_replicates_failed", members) == "all_replicates_failed: insufficient_points"
-
     def test_a_combination_without_a_shared_reason_is_passed_on_as_itself(self):
         members = [_failed_member("all_variants_failed")] * 2
         assert all_failed("all_replicates_failed", members) == "all_replicates_failed: all_variants_failed"

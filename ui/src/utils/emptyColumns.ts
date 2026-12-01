@@ -81,19 +81,27 @@ export function seededTableState(
 }
 
 /**
- * Reads a variant's replicate table and returns the columns it starts with hidden. Undefined when
- * the table holds another variant: the output still carries the previous selection's table until
- * the model recomputes it.
+ * What a replicate table read tells about the variant's columns:
+ * - `hidden`: the table holds `variantKey`; these columns start hidden.
+ * - `otherVariant`: the output still carries the previous selection's table until the model
+ *   recomputes it.
+ * - `noRows`: an empty table names no variant, so it may be this one's or the previous one's.
  */
+export type HiddenColumnsRead =
+  | { type: "hidden"; columns: PTableColumnId[] }
+  | { type: "otherVariant" }
+  | { type: "noRows" };
+
+/** Reads a variant's replicate table and returns the columns it starts with hidden. */
 export async function readDefaultHiddenColumns(
   handle: PTableHandle,
   variantKey: string,
   meta: PlDataTableColumnsMeta | undefined,
-): Promise<PTableColumnId[] | undefined> {
+): Promise<HiddenColumnsRead> {
   const driver = getRawPlatformaInstance().pFrameDriver;
   const specs = await driver.getSpec(handle);
   const { rows } = await driver.getShape(handle);
-  if (rows === 0) return [];
+  if (rows === 0) return { type: "noRows" };
   const vectors = await driver.getData(
     handle,
     specs.map((_, i) => i),
@@ -106,6 +114,6 @@ export async function readDefaultHiddenColumns(
   if (iVariant < 0) {
     throw new Error("The replicate table has no variant axis besides the replicate axis.");
   }
-  if (String(values[iVariant][0]) !== variantKey) return undefined;
-  return defaultHiddenColumns(specs, values, meta);
+  if (String(values[iVariant][0]) !== variantKey) return { type: "otherVariant" };
+  return { type: "hidden", columns: defaultHiddenColumns(specs, values, meta) };
 }

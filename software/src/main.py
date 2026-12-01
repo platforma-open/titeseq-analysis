@@ -40,7 +40,7 @@ def _write_frame(frame: pl.DataFrame, path: str) -> None:
         frame.write_csv(p, separator="\t")
 
 
-_REPLICATE_ONLY = ("out_per_replicate", "out_per_replicate_nt")
+_REPLICATE_ONLY = ("out_per_replicate", "out_per_replicate_nt", "out_aa_curve")
 
 
 def _replicate_inputs(args: argparse.Namespace, parser: argparse.ArgumentParser) -> ReplicateInputs | None:

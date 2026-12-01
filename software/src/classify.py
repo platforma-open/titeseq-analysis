@@ -290,11 +290,11 @@ def failed(reason: str, counts: dict[MemberState, int] | None = None) -> Combine
 def all_failed(reason: str, members: Sequence[Member], *, shared_alone: bool = False) -> str:
     """`reason`, followed by the one reason every member failed for: "<reason>: <shared reason>".
 
-    A member that is itself a combination names its members' shared reason last, and that is the one
-    compared and reported, so the levels of combination do not stack. With `shared_alone` the shared
-    reason stands by itself, without `reason` before it.
+    With `shared_alone` the shared reason stands by itself, without `reason` before it. A combination
+    whose members are combinations themselves passes `shared_alone` to the inner one, so the levels
+    of combination do not stack.
     """
-    shared = {m.failure_reason.rsplit(": ", 1)[-1] if m.failure_reason else None for m in members}
+    shared = {m.failure_reason or None for m in members}
     if len(shared) != 1:
         return reason
     (only,) = shared
