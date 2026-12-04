@@ -97,6 +97,36 @@ describe("the variant curve defaults", () => {
     ]);
   });
 
+  it("draw the fitted curve and the combined Kd,app mark alone where a run without replicates wrote chart columns", () => {
+    const charted = (name: string): PColumnSpec => ({
+      ...fitted,
+      name,
+      axesSpec: [NT_AXIS, CONCENTRATION_AXIS],
+    });
+    const single = charted(fitted.name);
+    const x = charted("pl7.app/vdj/signalConcentration");
+    const extent = charted("pl7.app/vdj/curveExtent");
+    const kdPoint = charted("pl7.app/vdj/kdPoint");
+    const kdSe = charted("pl7.app/vdj/kdSeRange");
+    expect(
+      variantCurveDefaults([
+        charted(observed.name),
+        single,
+        concentration,
+        kdPoint,
+        kdSe,
+        extent,
+        x,
+      ]),
+    ).toEqual([
+      { inputName: "x", selectedSource: x },
+      { inputName: "y", selectedSource: extent },
+      { inputName: "additionalCurves", selectedSource: kdSe },
+      { inputName: "additionalCurves", selectedSource: single },
+      { inputName: "additionalCurves", selectedSource: kdPoint },
+    ]);
+  });
+
   it("give no defaults while a column is missing", () => {
     expect(variantCurveDefaults([observed, fitted])).toBeUndefined();
   });
