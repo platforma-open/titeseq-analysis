@@ -125,6 +125,7 @@ const countTabs = computed(() => [
     chart: outcomeChart.value,
     none: "No fit is counted.",
     state: "graphStateFitOutcomes" as const,
+    replicateState: "graphStateReplicateFitOutcomes" as const,
     column: "pl7.app/vdj/fitOutcomeCount",
   },
   {
@@ -132,6 +133,7 @@ const countTabs = computed(() => [
     chart: reasonChart.value,
     none: "No fit failed.",
     state: "graphStateFailureReasons" as const,
+    replicateState: "graphStateReplicateFailureReasons" as const,
     column: "pl7.app/vdj/fitFailureCount",
   },
 ]);
@@ -185,7 +187,11 @@ const rawTable = computed(() => {
             <template v-else>
               <PlChartStackedBar :settings="t.chart" />
               <div class="run-quality-graph">
-                <CountsGraph v-model="app.model.data[t.state]" :column-name="t.column" />
+                <CountsGraph
+                  v-model="app.model.data[t.state]"
+                  v-model:replicate-state="app.model.data[t.replicateState]"
+                  :column-name="t.column"
+                />
               </div>
             </template>
           </section>

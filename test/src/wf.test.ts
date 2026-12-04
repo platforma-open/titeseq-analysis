@@ -162,20 +162,6 @@ blockTest(
       customBlockLabel: "",
       tableState: createPlDataTableStateV2(),
       ntTableState: createPlDataTableStateV2(),
-      graphStateTitrationCurves: {
-        title: "Titration Curves",
-        template: "dots",
-        currentTab: null,
-        layersSettings: { dots: {} },
-        axesSettings: { axisX: { scale: "log" } },
-      },
-      graphStateKDHistogram: {
-        title: "Kd,app Distribution",
-        template: "bins",
-        currentTab: null,
-        layersSettings: { bins: {} },
-        axesSettings: { axisX: { scale: "log" }, other: { binsCount: 30 } },
-      },
       graphStateAffinityVsFit: {
         title: "Affinity vs Fit Quality",
         template: "dots",
@@ -477,20 +463,6 @@ blockTest(
         customBlockLabel: "",
         tableState: createPlDataTableStateV2(),
         ntTableState: createPlDataTableStateV2(),
-        graphStateTitrationCurves: {
-          title: "Titration Curves",
-          template: "dots",
-          currentTab: null,
-          layersSettings: { dots: {} },
-          axesSettings: { axisX: { scale: "log" } },
-        },
-        graphStateKDHistogram: {
-          title: "Kd,app Distribution",
-          template: "bins",
-          currentTab: null,
-          layersSettings: { bins: {} },
-          axesSettings: { axisX: { scale: "log" }, other: { binsCount: 30 } },
-        },
         graphStateAffinityVsFit: {
           title: "Affinity vs Fit Quality",
           template: "dots",

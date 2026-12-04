@@ -1,4 +1,4 @@
-import { REPLICATE_AXIS } from "@platforma-open/platforma-open.titeseq-analysis.model";
+import { variantAxisIndex } from "./readTableLabel";
 import {
   canonicalizeJson,
   createPlDataTableStateV2,
@@ -110,7 +110,7 @@ export async function readDefaultHiddenColumns(
   const values = vectors.map((vector) =>
     Array.from({ length: rows }, (_, row) => pTableValue(vector, row, { na: null })),
   );
-  const iVariant = specs.findIndex((s) => s.type === "axis" && s.spec.name !== REPLICATE_AXIS);
+  const iVariant = variantAxisIndex(specs);
   if (iVariant < 0) {
     throw new Error("The replicate table has no variant axis besides the replicate axis.");
   }

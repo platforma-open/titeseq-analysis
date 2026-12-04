@@ -88,6 +88,13 @@ watch(openRowKey, () => {
   curvesEmpty.value = false;
   pickedForRow.value = false;
 });
+// A new curves frame can hold curves for the row, so VariantCurves mounts again and re-decides.
+watch(
+  () => handleOf(app.model.outputs.titrationCurvesPf),
+  () => {
+    curvesEmpty.value = false;
+  },
+);
 
 const drilldownTableState = computed({
   get: () => app.model.data.replicateDrilldownTableState ?? createPlDataTableStateV2(),

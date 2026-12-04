@@ -3,9 +3,8 @@
  * opening a row writes nothing to the block's data.
  */
 import {
-  CONCENTRATION_AXIS,
-  REPLICATE_AXIS,
   VARIANT_CHART,
+  variantAxisOf,
 } from "@platforma-open/platforma-open.titeseq-analysis.model";
 import type {
   AxisSpec,
@@ -88,9 +87,7 @@ async function rowsWhere(
 async function curveAxis(frame: PFrameHandle) {
   const cols = await getRawPlatformaInstance().pFrameDriver.listColumns(frame);
   const signal = cols.find((c) => c.spec.name === FITTED_SIGNAL);
-  const axis = signal?.spec.axesSpec.find(
-    (a) => a.name !== REPLICATE_AXIS && a.name !== CONCENTRATION_AXIS,
-  );
+  const axis = variantAxisOf(signal?.spec);
   const block = signal?.spec.domain?.[BLOCK_DOMAIN];
   return axis === undefined || block === undefined ? undefined : { cols, axis, block };
 }
@@ -156,9 +153,7 @@ export async function hasCurve(
   key: string,
 ): Promise<boolean> {
   const signal = cols.find((c) => c.spec.name === signalName);
-  const axis = signal?.spec.axesSpec.find(
-    (a) => a.name !== REPLICATE_AXIS && a.name !== CONCENTRATION_AXIS,
-  );
+  const axis = variantAxisOf(signal?.spec);
   if (signal === undefined || axis === undefined) return false;
   const { keys } = await rowsWhere(
     frame,

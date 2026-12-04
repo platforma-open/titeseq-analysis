@@ -368,5 +368,6 @@ class TestVariantCurveFrame:
         assert "replicate" not in out.columns
         assert out.select(COL_CLONOTYPE, COL_CONC_STR).is_unique().all()
         assert out.filter(pl.col("kdPoint").is_not_null())["kdPoint"].to_list() == [1.0]
-        assert out["kdReplicatePoint"].null_count() == out.height
+        assert "kdReplicatePoint" not in out.columns
+        assert "curveCombinedFittedMeanBin" not in out.columns
         assert out["curveExtent"].null_count() == 0

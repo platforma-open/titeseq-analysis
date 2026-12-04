@@ -60,6 +60,10 @@ const unlinkedRun = computed(
 
 // The fitted variants behind the open row. `undefined` while loading.
 const variants = ref<PanelVariant[] | undefined>(undefined);
+// No curves frame and no run under way: the output is absent, not still computing.
+const unavailable = computed(
+  () => handleOf(app.model.outputs.titrationCurvesPf) === undefined && !app.model.outputs.isRunning,
+);
 const picked = ref<string | undefined>(undefined);
 const loadError = ref<string | undefined>(undefined);
 
@@ -298,6 +302,9 @@ const ready = computed(
   <div class="titeseq-variant-curves">
     <PlAlert v-if="loadError" type="error">
       The variant's curves did not load: {{ loadError }}
+    </PlAlert>
+    <PlAlert v-else-if="unavailable" type="info">
+      Curves are not available. Run the block to compute them.
     </PlAlert>
     <PlPlaceholder
       v-else-if="variants === undefined"

@@ -331,7 +331,8 @@ def build_variant_curve_frame(
     [clonotypeKey, replicate, concentrationStr] with the mean curve over replicates, the numeric
     concentration and the Kd,app marks of `per_clonotype` and, with replicates, of `per_replicate`
     ([clonotypeKey, replicate, kd, ...]). The fitted curve itself is `fitted`, on the same axes, and
-    is not repeated. A run without replicates has no replicate column.
+    is not repeated. A run without replicates has no replicate column, no mean-over-replicates curve
+    and no per-replicate mark.
     """
     replicated = COL_REPLICATE in fitted.columns
     curves = _with_replicate(fitted).select(
@@ -343,7 +344,7 @@ def build_variant_curve_frame(
     out = _curve_frame(
         curves, concentration_value, COL_CLONOTYPE, per_clonotype, per_replicate if replicated else None
     ).drop("curveFittedMeanBin")
-    return out if replicated else out.drop(COL_REPLICATE)
+    return out if replicated else out.drop(COL_REPLICATE, "curveCombinedFittedMeanBin", "kdReplicatePoint")
 
 
 _AA_CURVE_NAMES = {

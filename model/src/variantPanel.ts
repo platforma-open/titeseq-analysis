@@ -118,6 +118,11 @@ function chartDefaults(specs: PColumnSpec[], chart: CurveChart): CurveOption[] |
   ];
 }
 
+/** The variant axis of a signal: the axis that is neither the replicate nor the concentration. */
+export function variantAxisOf(spec: PColumnSpec | undefined) {
+  return spec?.axesSpec.find((a) => a.name !== REPLICATE_AXIS && a.name !== CONCENTRATION_AXIS);
+}
+
 /**
  * Pins a chart to one variant on the variant axis of the column `signalName`: the axis that is
  * neither the replicate nor the concentration. A hidden graph-maker filter: applied to the chart's
@@ -128,9 +133,7 @@ export function pinOnVariantAxis(
   signalName: string,
   key: string,
 ): CurveOption[] | undefined {
-  const axis = specs
-    .find((s) => s.name === signalName)
-    ?.axesSpec.find((a) => a.name !== REPLICATE_AXIS && a.name !== CONCENTRATION_AXIS);
+  const axis = variantAxisOf(specs.find((s) => s.name === signalName));
   if (axis === undefined) return undefined;
   return [
     {

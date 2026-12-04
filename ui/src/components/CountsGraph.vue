@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { GraphMakerState, PredefinedGraphOption } from "@milaboratories/graph-maker";
 import { GraphMaker } from "@milaboratories/graph-maker";
+import { REPLICATE_AXIS } from "@platforma-open/platforma-open.titeseq-analysis.model";
 import type { PColumnIdAndSpec } from "@platforma-sdk/model";
 import { computed } from "vue";
 import { useApp } from "../app";
@@ -8,11 +9,14 @@ import { useApp } from "../app";
 // A bar chart of one run-quality count column: one bar per category, or with replicates one bar
 // per replicate stacked by category. The column holds no counts over all replicates.
 const props = defineProps<{ columnName: string }>();
+// One saved state per chart shape: `state` for a column without the replicate axis,
+// `replicateState` for one with it.
 const state = defineModel<GraphMakerState | undefined>({ required: true });
+const replicateState = defineModel<GraphMakerState | undefined>("replicateState", {
+  required: true,
+});
 
 const app = useApp();
-
-const REPLICATE_AXIS = "pl7.app/vdj/replicate";
 
 const column = computed(() =>
   app.model.outputs.runQualityPfCols?.find(
@@ -38,11 +42,13 @@ const STACKED_BARS: GraphMakerState = {
 
 const graphState = computed<GraphMakerState>({
   get: () => {
-    if (state.value !== undefined) return state.value;
+    const saved = replicateAxis.value ? replicateState.value : state.value;
+    if (saved !== undefined) return saved;
     return replicateAxis.value ? STACKED_BARS : BARS;
   },
   set: (value: GraphMakerState) => {
-    state.value = value;
+    if (replicateAxis.value) replicateState.value = value;
+    else state.value = value;
   },
 });
 

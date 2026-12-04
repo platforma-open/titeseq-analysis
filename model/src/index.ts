@@ -45,12 +45,12 @@ export type { CurveChart } from "./variantPanel";
 import { REPLICATE_AXIS } from "./variantPanel";
 export {
   AA_CHART,
-  CONCENTRATION_AXIS,
   REPLICATE_AXIS,
   VARIANT_CHART,
   VARIANT_CURVES_DEFAULT_STATE,
   aaCurveDefaults,
   pinOnVariantAxis,
+  variantAxisOf,
   variantCurveDefaults,
 } from "./variantPanel";
 import {
@@ -192,10 +192,6 @@ export type BlockData = FitInputs &
     ntTableState: PlDataTableStateV2;
     /** Released projects store it; no page reads it. */
     ntSynonymousOnly?: boolean;
-    /** Released projects store it; no page reads it. */
-    graphStateTitrationCurves: GraphMakerState;
-    /** Released projects store it; no page reads it. */
-    graphStateKDHistogram: GraphMakerState;
     graphStateAffinityVsFit: GraphMakerState;
     /**
      * The variant panel's curves of one fitted variant on a run without replicates. The opened
@@ -209,9 +205,14 @@ export type BlockData = FitInputs &
      * replicate curves and their mean. UI-only; optional so no migration is needed.
      */
     graphStateVariantAaCurves?: GraphMakerState;
-    /** The run-quality graphs' state. UI-only. Optional so no migration is needed. */
+    /**
+     * The run-quality graphs' state on a run without replicates, and the same graphs' state on a run
+     * with them (stacked by replicate). UI-only. Optional so no migration is needed.
+     */
     graphStateFitOutcomes?: GraphMakerState;
     graphStateFailureReasons?: GraphMakerState;
+    graphStateReplicateFitOutcomes?: GraphMakerState;
+    graphStateReplicateFailureReasons?: GraphMakerState;
     /** Released projects store it; no page reads it. */
     replicateNtTableState?: PlDataTableStateV2;
     settingsOpen: boolean;
@@ -226,11 +227,17 @@ export type BlockDataV1 = Omit<BlockDataV2, "equation" | "plateauFloor">;
 /** v2: the equation choice, before the log-fluorescence R² gate. Never released. */
 export type BlockDataV2 = Omit<BlockDataV3, "r2GateEnabled" | "r2GateMin">;
 
+/** v9: with the titration-curves and Kd histogram chart states of two pages v10 drops. */
+export type BlockDataV9 = BlockData & {
+  graphStateTitrationCurves: GraphMakerState;
+  graphStateKDHistogram: GraphMakerState;
+};
+
 /**
  * v7: before the nucleotide variant table, with the stored replicate settings and the state of a
  * per-replicate chart no page shows.
  */
-export type BlockDataV7 = Omit<BlockData, "ntTableState"> &
+export type BlockDataV7 = Omit<BlockDataV9, "ntTableState"> &
   StoredReplicateSettings & { graphStateReplicates: GraphMakerState };
 
 /** v6: the label the UI derived from the result pool, before the subtitle had its own field. */
@@ -345,32 +352,6 @@ export const initBlockData = (params?: BlockParams): BlockData => ({
   customBlockLabel: params?.customBlockLabel ?? "",
   tableState: createPlDataTableStateV2(),
   ntTableState: createPlDataTableStateV2(),
-  graphStateTitrationCurves: {
-    title: "",
-    template: "dots",
-    currentTab: null,
-    layersSettings: {
-      dots: {},
-    },
-    axesSettings: {
-      axisX: {
-        scale: "log",
-      },
-    },
-  },
-  graphStateKDHistogram: {
-    title: "",
-    template: "bins",
-    currentTab: null,
-    layersSettings: {
-      bins: { fillColor: "#99E099" },
-    },
-    axesSettings: {
-      axisX: { scale: "log" },
-      axisY: { scale: "log" },
-      other: { binsCount: 30 },
-    },
-  },
   graphStateAffinityVsFit: AFFINITY_VS_FIT_DEFAULT_STATE,
   settingsOpen: false,
 });
@@ -462,7 +443,7 @@ export const migrateV7ToV8 = ({
   replicateCensoredMajority: _majority,
   graphStateReplicates: _chart,
   ...v7
-}: BlockDataV7): BlockData => ({
+}: BlockDataV7): BlockDataV9 => ({
   ...v7,
   ntTableState: createPlDataTableStateV2(),
 });
@@ -471,7 +452,7 @@ export const migrateV7ToV8 = ({
  * v8 -> v9. The plot-position columns are gone: a chart that draws one starts over from the
  * default, on the y scale of the equation it ran. Any other chart is kept.
  */
-export const migrateV8ToV9 = (v8: BlockData): BlockData => {
+export const migrateV8ToV9 = (v8: BlockDataV9): BlockDataV9 => {
   if (!JSON.stringify(v8.graphStateAffinityVsFit).includes("PlotPosition")) return v8;
   return {
     ...v8,
@@ -484,6 +465,16 @@ export const migrateV8ToV9 = (v8: BlockData): BlockData => {
     },
   };
 };
+
+/**
+ * v9 -> v10. Drops the titration-curves and Kd histogram chart states: the pages that drew them are
+ * gone and nothing reads them. Everything else crosses untouched.
+ */
+export const migrateV9ToV10 = ({
+  graphStateTitrationCurves: _curves,
+  graphStateKDHistogram: _histogram,
+  ...v9
+}: BlockDataV9): BlockData => v9;
 
 /** Settings part of the block label, shared by the trace label and the subtitle. */
 export function labelFromParams(data: BlockData): string {
@@ -503,8 +494,9 @@ export const dataModel = new DataModelBuilder({ kind })
   .migrate<BlockDataV5>("v5", migrateV4ToV5)
   .migrate<BlockDataV6>("v6", migrateV5ToV6)
   .migrate<BlockDataV7>("v7", migrateV6ToV7)
-  .migrate<BlockData>("v8", migrateV7ToV8)
-  .migrate<BlockData>("v9", migrateV8ToV9)
+  .migrate<BlockDataV9>("v8", migrateV7ToV8)
+  .migrate<BlockDataV9>("v9", migrateV8ToV9)
+  .migrate<BlockData>("v10", migrateV9ToV10)
   .init(({ params }) => initBlockData(params));
 
 type Ctx = RenderCtx<BlockArgs, BlockData>;

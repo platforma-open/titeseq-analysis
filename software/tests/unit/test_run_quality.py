@@ -161,4 +161,3 @@ def test_the_tables_of_a_run_with_replicates_hold_each_replicate_only(tmp_path):
         assert set(table["replicate"]) == {"1", "2"}
     s = json.loads((tmp_path / "run_quality_summary.json").read_text())
     assert {r["replicate"] for r in s["outcomes"]} == {"1", "2"}
-    assert "allReplicates" not in s

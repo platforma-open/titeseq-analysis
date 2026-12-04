@@ -71,7 +71,7 @@ def replicate_value(replicate: str, row: dict, *, log10_lo: float | None, log10_
         fit.affinity_class,
         replicate=replicate,
         r2=row.get("r2"),
-        failure_reason=row.get("fitFailureReason"),
+        failure_reason=fit.failure_reason,
     )
 
 
