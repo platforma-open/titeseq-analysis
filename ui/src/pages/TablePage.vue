@@ -131,8 +131,7 @@ watch(
     () => drilldownSettings.value.sourceId,
     () => {
       const out = app.model.outputs.replicateDrilldownTable;
-      if (out === undefined) return undefined;
-      return out.ok ? out.value?.fullTableHandle : "error";
+      return out?.ok ? out.value?.fullTableHandle : undefined;
     },
   ],
   async ([sourceId, handle], _old, onCleanup) => {
@@ -140,18 +139,15 @@ watch(
     onCleanup(() => {
       stale = true;
     });
+    // A failed output has no source id and no handle: `drilldownReady` shows its error unseeded,
+    // and the row is seeded when its table arrives.
     if (sourceId === null || handle === undefined) return;
     if (seedFor !== sourceId) {
       seededSource.value = sourceId;
       return;
     }
     const out = app.model.outputs.replicateDrilldownTable;
-    if (handle === "error" || !out?.ok) {
-      // The output can still hold the previous variant's error. The grid shows it; the row is
-      // seeded when its table arrives.
-      seededSource.value = sourceId;
-      return;
-    }
+    if (!out?.ok) return;
     const key = openRowKey.value;
     if (key === undefined) return;
     // Unmounts a grid shown on the error, so it remounts on the seeded state.
@@ -194,14 +190,13 @@ watch(
 );
 
 // Mounted only once the output holds a table (or an error): a grid mounted before that stays on
-// "Data is not computed". It also waits for the seeded state: a grid mounted first saves its own.
+// "Data is not computed". A table also waits for the seeded state: a grid mounted first saves its
+// own. An error mounts at once: its settings carry no source id, so it is never seeded.
 const drilldownReady = computed(() => {
   const out = app.model.outputs.replicateDrilldownTable;
-  return (
-    out !== undefined &&
-    (!out.ok || out.value !== undefined) &&
-    seededSource.value === drilldownSettings.value.sourceId
-  );
+  if (out === undefined) return false;
+  if (!out.ok) return true;
+  return out.value !== undefined && seededSource.value === drilldownSettings.value.sourceId;
 });
 
 // The panel title names the variant, read from the drill-down table's hidden label column.
