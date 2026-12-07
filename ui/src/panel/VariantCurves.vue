@@ -124,6 +124,8 @@ const curveKey = (col: PColumnIdAndSpec) =>
   new ColumnId({ name: col.columnId, type: col.spec.valueType }).toCanonicalString();
 
 const SOLID = { lineShape: "solid" as const, opacity: 1, showDots: false };
+// The SE band: a wide faint line on the chart, and a box of the same tint in the legend.
+const SE_BAND = { lineWidth: 6, lineColor: INK, opacity: 0.15 };
 
 /** The colour of the column's replicate; without the replicate axis, ink. */
 function replicateColor(col: PColumnIdAndSpec) {
@@ -173,7 +175,7 @@ function styledCurvesState(chart: CurveChart, cols: PColumnIdAndSpec[]): GraphMa
         showDots: true,
       },
     }),
-    ...(kdSe && { [curveKey(kdSe)]: { ...SOLID, lineWidth: 6, lineColor: INK, opacity: 0.15 } }),
+    ...(kdSe && { [curveKey(kdSe)]: { ...SOLID, ...SE_BAND } }),
   };
   return {
     ...VARIANT_CURVES_DEFAULT_STATE,
@@ -255,37 +257,77 @@ const curvePins = computed(() => {
 const chartKey = computed(
   () => `${stateField.value}-${aaMode.value ? props.rowKey : picked.value}-${styledCount.value}`,
 );
-// The chart's legend lists every curve as a line and has no setting to leave one out. The Kd,app
-// points are dots, so their entries are hidden in the drawn legend, found by their labels. They
-// are the last curves, so the entries above them keep their place. The chart redraws its legend,
-// so the entries are hidden again on each change.
+// The chart's legend lists every curve as a thin line in its colour, without its width or opacity,
+// and has no setting to leave one out. The drawn legend is patched, its entries found by their
+// labels:
+// - The Kd,app points are dots, so their entries are hidden. They are the last curves, so the
+//   entries above them keep their place.
+// - The SE band's entry is drawn as a box in the band's tint, and hidden when the chart has no
+//   band: the variant has no SE, or one too large to mark.
+// The chart redraws its legend, so the entries are patched again on each change.
 // Coupled to miplots4 internals (milaboratory/visualizations, `packages/miplots4/src/common/Legend.tsx`):
 // the `miplots-legend-item` test id and the entry text are not a public API. Recheck after a
 // graph-maker bump; remove once graph-maker can leave a curve out of the legend.
 // Null once the chart is taken out of the page, as while the next row loads.
 const chartEl = ref<HTMLElement | null>(null);
+const labelOf = (name: string) =>
+  specs.value.find((s) => s.name === name)?.annotations?.["pl7.app/label"];
 const pointLabels = computed(
   () =>
     new Set(
       [chart.value.kdPoint, chart.value.kdReplicatePoint]
-        .map((name) => specs.value.find((s) => s.name === name)?.annotations?.["pl7.app/label"])
+        .map(labelOf)
         .filter((label) => label !== undefined),
     ),
 );
-function hidePointEntries() {
+const seLabel = computed(() => labelOf(chart.value.kdSe));
+
+// The variant the chart is pinned to.
+const chartedKey = computed(() => (aaMode.value ? props.rowKey : picked.value));
+// Whether the charted variant has an SE band. `false` while unknown, so the entry never flashes.
+const hasSeBand = ref(false);
+watch(
+  [chartedKey, () => handleOf(app.model.outputs.titrationCurvesPf), cols, chart],
+  async ([key, frame, cols, chart], _old, onCleanup) => {
+    let stale = false;
+    onCleanup(() => {
+      stale = true;
+    });
+    hasSeBand.value = false;
+    if (key === undefined || frame === undefined || cols === undefined) return;
+    const found = await hasCurve(frame, cols, chart.kdSe, key);
+    if (!stale) hasSeBand.value = found;
+  },
+  { immediate: true },
+);
+
+// The legend's line path (miplots4 `getLineShapePath`, solid), and a box over the same width.
+const LEGEND_LINE_PATH = "M1 11.25H23V12.75H1V11.25Z";
+const LEGEND_BOX_PATH = "M1 7H23V17H1Z";
+
+function patchLegend() {
   const entries = chartEl.value?.querySelectorAll<SVGElement>(
     '[data-testid="miplots-legend-item"]',
   );
   for (const entry of entries ?? []) {
-    entry.style.display = pointLabels.value.has(entry.textContent?.trim() ?? "") ? "none" : "";
+    const label = entry.textContent?.trim() ?? "";
+    const isSe = seLabel.value !== undefined && label === seLabel.value;
+    const hidden = pointLabels.value.has(label) || (isSe && !hasSeBand.value);
+    entry.style.display = hidden ? "none" : "";
+    if (!isSe) continue;
+    const line = entry.querySelector<SVGPathElement>(`path[d="${LEGEND_LINE_PATH}"]`);
+    if (line === null) continue;
+    line.setAttribute("d", LEGEND_BOX_PATH);
+    line.setAttribute("fill", SE_BAND.lineColor);
+    line.setAttribute("fill-opacity", String(SE_BAND.opacity));
   }
 }
-const legendObserver = new MutationObserver(hidePointEntries);
-watch([chartEl, pointLabels], ([el]) => {
+const legendObserver = new MutationObserver(patchLegend);
+watch([chartEl, pointLabels, seLabel, hasSeBand], ([el]) => {
   legendObserver.disconnect();
   if (el === null) return;
   legendObserver.observe(el, { childList: true, subtree: true });
-  hidePointEntries();
+  patchLegend();
 });
 onBeforeUnmount(() => legendObserver.disconnect());
 
