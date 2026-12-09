@@ -41,6 +41,18 @@ export { deriveTemplateParams };
 export type { PTableKey } from "@platforma-sdk/model";
 export type { InputKind, SynonymousSummary } from "./synonymous";
 export { nounOf } from "./synonymous";
+export type { CurveChart } from "./variantPanel";
+import { REPLICATE_AXIS } from "./variantPanel";
+export {
+  AA_CHART,
+  REPLICATE_AXIS,
+  VARIANT_CHART,
+  VARIANT_CURVES_DEFAULT_STATE,
+  aaCurveDefaults,
+  pinOnVariantAxis,
+  variantAxisOf,
+  variantCurveDefaults,
+} from "./variantPanel";
 import {
   BlockModelV3,
   ColumnsCollection,
@@ -180,9 +192,27 @@ export type BlockData = FitInputs &
     ntTableState: PlDataTableStateV2;
     /** Released projects store it; no page reads it. */
     ntSynonymousOnly?: boolean;
-    graphStateTitrationCurves: GraphMakerState;
-    graphStateKDHistogram: GraphMakerState;
     graphStateAffinityVsFit: GraphMakerState;
+    /**
+     * The variant panel's curves of one fitted variant on a run without replicates. The opened
+     * variant is pinned at render time and never saved here. UI-only; optional so no migration is needed.
+     */
+    graphStateVariantCurves?: GraphMakerState;
+    /** The same chart on a run with replicates: its curves are coloured by replicate. */
+    graphStateVariantReplicateCurves?: GraphMakerState;
+    /**
+     * The variant panel's curves in synonymous mode with replicates: the amino-acid variant's
+     * replicate curves and their mean. UI-only; optional so no migration is needed.
+     */
+    graphStateVariantAaCurves?: GraphMakerState;
+    /**
+     * The run-quality graphs' state on a run without replicates, and the same graphs' state on a run
+     * with them (stacked by replicate). UI-only. Optional so no migration is needed.
+     */
+    graphStateFitOutcomes?: GraphMakerState;
+    graphStateFailureReasons?: GraphMakerState;
+    graphStateReplicateFitOutcomes?: GraphMakerState;
+    graphStateReplicateFailureReasons?: GraphMakerState;
     /** Released projects store it; no page reads it. */
     replicateNtTableState?: PlDataTableStateV2;
     settingsOpen: boolean;
@@ -197,11 +227,17 @@ export type BlockDataV1 = Omit<BlockDataV2, "equation" | "plateauFloor">;
 /** v2: the equation choice, before the log-fluorescence R² gate. Never released. */
 export type BlockDataV2 = Omit<BlockDataV3, "r2GateEnabled" | "r2GateMin">;
 
+/** v9: with the titration-curves and Kd histogram chart states of two pages v10 drops. */
+export type BlockDataV9 = BlockData & {
+  graphStateTitrationCurves: GraphMakerState;
+  graphStateKDHistogram: GraphMakerState;
+};
+
 /**
  * v7: before the nucleotide variant table, with the stored replicate settings and the state of a
  * per-replicate chart no page shows.
  */
-export type BlockDataV7 = Omit<BlockData, "ntTableState"> &
+export type BlockDataV7 = Omit<BlockDataV9, "ntTableState"> &
   StoredReplicateSettings & { graphStateReplicates: GraphMakerState };
 
 /** v6: the label the UI derived from the result pool, before the subtitle had its own field. */
@@ -316,32 +352,6 @@ export const initBlockData = (params?: BlockParams): BlockData => ({
   customBlockLabel: params?.customBlockLabel ?? "",
   tableState: createPlDataTableStateV2(),
   ntTableState: createPlDataTableStateV2(),
-  graphStateTitrationCurves: {
-    title: "",
-    template: "dots",
-    currentTab: null,
-    layersSettings: {
-      dots: {},
-    },
-    axesSettings: {
-      axisX: {
-        scale: "log",
-      },
-    },
-  },
-  graphStateKDHistogram: {
-    title: "",
-    template: "bins",
-    currentTab: null,
-    layersSettings: {
-      bins: { fillColor: "#99E099" },
-    },
-    axesSettings: {
-      axisX: { scale: "log" },
-      axisY: { scale: "log" },
-      other: { binsCount: 30 },
-    },
-  },
   graphStateAffinityVsFit: AFFINITY_VS_FIT_DEFAULT_STATE,
   settingsOpen: false,
 });
@@ -433,7 +443,7 @@ export const migrateV7ToV8 = ({
   replicateCensoredMajority: _majority,
   graphStateReplicates: _chart,
   ...v7
-}: BlockDataV7): BlockData => ({
+}: BlockDataV7): BlockDataV9 => ({
   ...v7,
   ntTableState: createPlDataTableStateV2(),
 });
@@ -442,7 +452,7 @@ export const migrateV7ToV8 = ({
  * v8 -> v9. The plot-position columns are gone: a chart that draws one starts over from the
  * default, on the y scale of the equation it ran. Any other chart is kept.
  */
-export const migrateV8ToV9 = (v8: BlockData): BlockData => {
+export const migrateV8ToV9 = (v8: BlockDataV9): BlockDataV9 => {
   if (!JSON.stringify(v8.graphStateAffinityVsFit).includes("PlotPosition")) return v8;
   return {
     ...v8,
@@ -455,6 +465,16 @@ export const migrateV8ToV9 = (v8: BlockData): BlockData => {
     },
   };
 };
+
+/**
+ * v9 -> v10. Drops the titration-curves and Kd histogram chart states: the pages that drew them are
+ * gone and nothing reads them. Everything else crosses untouched.
+ */
+export const migrateV9ToV10 = ({
+  graphStateTitrationCurves: _curves,
+  graphStateKDHistogram: _histogram,
+  ...v9
+}: BlockDataV9): BlockData => v9;
 
 /** Settings part of the block label, shared by the trace label and the subtitle. */
 export function labelFromParams(data: BlockData): string {
@@ -474,8 +494,9 @@ export const dataModel = new DataModelBuilder({ kind })
   .migrate<BlockDataV5>("v5", migrateV4ToV5)
   .migrate<BlockDataV6>("v6", migrateV5ToV6)
   .migrate<BlockDataV7>("v7", migrateV6ToV7)
-  .migrate<BlockData>("v8", migrateV7ToV8)
-  .migrate<BlockData>("v9", migrateV8ToV9)
+  .migrate<BlockDataV9>("v8", migrateV7ToV8)
+  .migrate<BlockDataV9>("v9", migrateV8ToV9)
+  .migrate<BlockData>("v10", migrateV9ToV10)
   .init(({ params }) => initBlockData(params));
 
 type Ctx = RenderCtx<BlockArgs, BlockData>;
@@ -484,8 +505,6 @@ type Ctx = RenderCtx<BlockArgs, BlockData>;
 function replicateCols(ctx: Ctx) {
   return ctx.outputs?.resolve({ field: "replicatePf", allowPermanentAbsence: true })?.getPColumns();
 }
-
-const REPLICATE_AXIS = "pl7.app/vdj/replicate";
 
 /**
  * The filter that narrows the per-replicate frame to one variant. The variant axis is whichever
@@ -832,6 +851,44 @@ function variantSummaryCols(ctx: Ctx) {
     ?.getPColumns();
 }
 
+/**
+ * One count of the run-quality summary. `replicate` is absent on a run without replicates. The
+ * count over all replicates is the sum of theirs.
+ */
+export type RunQualityCount<K extends string> = { replicate?: string; count: number } & Record<
+  K,
+  string
+>;
+
+/** One raw count: a class, and for the failed fits the reason. */
+export type RunQualityRawCount = {
+  replicate?: string;
+  affinityClass: string;
+  failureReason: string | null;
+  count: number;
+};
+
+/**
+ * How many fits ended in each class, and why the failed ones failed. `raw` counts every fit.
+ * `outcomes` and `failureReasons` count what `scope` says:
+ *   known      the variants that match a known variant of the upstream block exactly
+ *   attempted  no known-variant list upstream: the fits with the data to be attempted, which
+ *              leaves out the failed fits whose reason is in `leftOutReasons`
+ */
+export type RunQuality = {
+  scope: "known" | "attempted";
+  leftOutReasons: string[];
+  outcomes: RunQualityCount<"affinityClass">[];
+  failureReasons: RunQualityCount<"failureReason">[];
+  raw: RunQualityRawCount[];
+};
+
+function runQualityCols(ctx: Ctx) {
+  return ctx.outputs
+    ?.resolve({ field: "runQualityPf", allowPermanentAbsence: true })
+    ?.getPColumns();
+}
+
 function synonymousSummary(ctx: Ctx): SynonymousSummary | undefined {
   // A summary from a run on another dataset says nothing about this one.
   if (!plRefsEqualOrBothAbsent(ctx.activeArgs?.abundanceRef, ctx.data.abundanceRef))
@@ -922,15 +979,15 @@ export type RunShape = {
 };
 
 /**
- * The block's pages: the main table, then the three graph pages. The nucleotide variants' and the
- * replicates' own values leave the block through the raw data download. Each entry stays an
- * `as const` literal: the routes are typed from the hrefs.
+ * The block's pages: the main table, the graph page, then run quality. A variant's titration curves
+ * are in the main table's variant panel. The nucleotide variants' and the replicates' own values
+ * leave the block through the raw data download. Each entry stays an `as const` literal: the routes
+ * are typed from the hrefs.
  */
 export const SECTIONS = [
   { type: "link" as const, href: "/" as const, label: "Main" },
-  { type: "link" as const, href: "/titration-curves" as const, label: "Titration Curves" },
-  { type: "link" as const, href: "/kd-distribution" as const, label: "Kd Distribution" },
   { type: "link" as const, href: "/affinity-vs-fit" as const, label: "Affinity vs Fit Quality" },
+  { type: "link" as const, href: "/run-quality" as const, label: "Run Quality" },
 ];
 
 /** The software's own tables offered for download, by output field, with their file names. */
@@ -1183,7 +1240,14 @@ export const platforma = BlockModelV3.create({ dataModel, kind })
     // self-recovery retries the write — so we label it as such.
     // replicatePf exists only on a run that combined replicates, the next two in synonymous mode
     // only, and runWarnings not on a run made before it existed, so their absence is no error.
-    const optionalKeys = ["replicatePf", "variantSummaryPf", "synonymousSummary", "runWarnings"];
+    const optionalKeys = [
+      "replicatePf",
+      "variantSummaryPf",
+      "synonymousSummary",
+      "runWarnings",
+      "runQualityPf",
+      "runQuality",
+    ];
     for (const key of ["summaryPf", "signalPf", "logHandle", ...optionalKeys]) {
       const errorAcc = (
         optionalKeys.includes(key)
@@ -1268,7 +1332,7 @@ export const platforma = BlockModelV3.create({ dataModel, kind })
   .outputWithStatus("summaryTable", (ctx) => {
     // One row per variant: the summary columns only. The per-concentration signal, keyed by
     // concentration and replicate as well, would repeat each variant once per measured point; it
-    // is plotted on the Titration Curves page and exported in `pf`. In synonymous mode the rows are
+    // is plotted in the variant panel and exported in `pf`. In synonymous mode the rows are
     // amino-acid variants.
     const summaryCols = variantSummaryCols(ctx) ?? ctx.outputs?.resolve("summaryPf")?.getPColumns();
     if (summaryCols === undefined) return undefined;
@@ -1303,6 +1367,23 @@ export const platforma = BlockModelV3.create({ dataModel, kind })
     if (pCols === undefined) return undefined;
     return pCols.map((c) => ({ columnId: c.id, spec: c.spec }) satisfies PColumnIdAndSpec);
   })
+
+  // The run-quality counts. Absent on a run made before the block wrote them.
+  .outputWithStatus("runQualityPf", (ctx): PFrameHandle | undefined => {
+    const pCols = runQualityCols(ctx);
+    if (pCols === undefined) return undefined;
+    return createPFrameForGraphs(ctx, pCols);
+  })
+
+  .output("runQualityPfCols", (ctx) =>
+    runQualityCols(ctx)?.map((c) => ({ columnId: c.id, spec: c.spec }) satisfies PColumnIdAndSpec),
+  )
+
+  .output("runQuality", (ctx): RunQuality | undefined =>
+    ctx.outputs
+      ?.resolve({ field: "runQuality", allowPermanentAbsence: true })
+      ?.getDataAsJson<RunQuality>(),
+  )
 
   .output("isEmpty", (ctx) => {
     const pCols = ctx.outputs?.resolve("summaryPf")?.getPColumns();
@@ -1345,8 +1426,9 @@ export const platforma = BlockModelV3.create({ dataModel, kind })
       ctx.data.replicateDrilldownKey,
     );
     if (filters === undefined) return undefined;
-    // Every per-replicate column is shown. The variant's label column is hidden: the panel title
-    // names the variant, and the table holds one variant only.
+    // Every per-replicate column is shown but -log10 Kd,app, optional as in the main table. The
+    // variant's label column is hidden: the panel title names the variant, and the table holds one
+    // variant only. The first matching rule wins.
     return createPlDataTableV3(ctx, {
       primaryColumns: cols.map((c) => DataColumn.fromColumn(c)),
       columns: undefined,
@@ -1354,6 +1436,7 @@ export const platforma = BlockModelV3.create({ dataModel, kind })
       displayOptions: {
         visibility: [
           { match: { name: [exactly("pl7.app/label")] }, visibility: "hidden" },
+          { match: { name: [exactly("pl7.app/vdj/kdNegLog10")] }, visibility: "optional" },
           { match: { name: cols.map((c) => exactly(c.spec.name)) }, visibility: "default" },
         ],
       },

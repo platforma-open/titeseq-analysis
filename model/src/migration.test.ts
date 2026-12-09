@@ -8,6 +8,7 @@ import type {
   BlockDataV3,
   BlockDataV5,
   BlockDataV6,
+  BlockDataV9,
 } from "./index";
 import { kind } from "@platforma-open/platforma-open.titeseq-analysis.kind";
 import {
@@ -26,6 +27,24 @@ import {
 } from "./index";
 
 const ref = (name: string): PlRef => ({ __isRef: true, blockId: "b1", name });
+
+/** The chart states v10 drops, with values off any default so a copy cannot pass for a keep. */
+const LEGACY_GRAPHS = {
+  graphStateTitrationCurves: {
+    title: "Titration Curves",
+    template: "dots",
+    currentTab: null,
+    layersSettings: { dots: {} },
+    axesSettings: { axisX: { scale: "log" } },
+  },
+  graphStateKDHistogram: {
+    title: "Kd,app Distribution",
+    template: "bins",
+    currentTab: null,
+    layersSettings: { bins: {} },
+    axesSettings: { axisX: { scale: "log" }, other: { binsCount: 30 } },
+  },
+} as Pick<BlockDataV9, "graphStateTitrationCurves" | "graphStateKDHistogram">;
 
 /**
  * A project stored by the block as published — v2.4.0's `BlockData`, which had no equation to
@@ -52,8 +71,7 @@ const v240Project: BlockDataV1 = {
   defaultBlockLabel: "CD19 - Abundance",
   customBlockLabel: "CD19 titration",
   tableState: initBlockData().tableState,
-  graphStateTitrationCurves: initBlockData().graphStateTitrationCurves,
-  graphStateKDHistogram: initBlockData().graphStateKDHistogram,
+  ...LEGACY_GRAPHS,
   graphStateAffinityVsFit: initBlockData().graphStateAffinityVsFit,
   settingsOpen: true,
 };
@@ -61,7 +79,7 @@ const v240Project: BlockDataV1 = {
 /** The project as the block will hold it after the upgrade, through the real version chain. */
 const upgraded = (): BlockData => {
   const migrated = dataModel.migrate({ version: "v1", data: v240Project });
-  expect(migrated.version).toBe("v9");
+  expect(migrated.version).toBe("v10");
   return migrated.data;
 };
 
@@ -83,7 +101,12 @@ describe("a project created on v2.4.0 or earlier", () => {
 
   it("keeps every setting, reference and piece of view state it stored", () => {
     const data = upgraded();
-    const { defaultBlockLabel: _, ...stored } = v240Project;
+    const {
+      defaultBlockLabel: _,
+      graphStateTitrationCurves: _t,
+      graphStateKDHistogram: _k,
+      ...stored
+    } = v240Project;
     for (const [field, value] of Object.entries(stored)) {
       expect(data[field as keyof BlockData]).toEqual(value);
     }
@@ -116,7 +139,7 @@ describe("a project created on a v2 development build", () => {
       version: "v2",
       data: { ...v2Project, equation: "log_fluorescence" },
     });
-    expect(migrated.version).toBe("v9");
+    expect(migrated.version).toBe("v10");
     expect(migrated.data.r2GateMin).toBeUndefined();
   });
 
@@ -251,7 +274,7 @@ describe("a project stored on the v7 data model", () => {
     settingsOpen: true,
   };
   // A v7 project 2.5.2 wrote with a current error-model name.
-  const stored = v7Project;
+  const stored = { ...v7Project, ...LEGACY_GRAPHS };
   const migrated = () => dataModel.migrate({ version: "v7", data: stored });
 
   it("drops the stored replicate settings", () => {
@@ -285,27 +308,27 @@ describe("a project stored on the v7 data model", () => {
   });
 
   it("gains an empty nucleotide variant table state", () => {
-    expect(migrated().version).toBe("v9");
+    expect(migrated().version).toBe("v10");
     expect(migrated().data.ntTableState).toEqual(initBlockData().ntTableState);
   });
 
   it("keeps everything it stored", () => {
     const { ntTableState: _added, ...rest } = migrated().data;
-    expect(rest).toEqual(stored);
+    expect(rest).toEqual(v7Project);
   });
 
   it("projects the args it projected", () => {
     expect(JSON.stringify(argsOf(migrated().data))).toBe(
-      JSON.stringify(argsOf({ ...stored, ntTableState: initBlockData().ntTableState })),
+      JSON.stringify(argsOf({ ...v7Project, ntTableState: initBlockData().ntTableState })),
     );
   });
 });
 
 describe("the pages", () => {
-  const GRAPHS = ["/titration-curves", "/kd-distribution", "/affinity-vs-fit"];
+  const GRAPHS = ["/affinity-vs-fit"];
 
-  it("are the main table, then the three graph pages", () => {
-    expect(SECTIONS.map((s) => s.href)).toEqual(["/", ...GRAPHS]);
+  it("are the main table, the graph page, then the run-quality page", () => {
+    expect(SECTIONS.map((s) => s.href)).toEqual(["/", ...GRAPHS, "/run-quality"]);
   });
 });
 
@@ -325,7 +348,7 @@ describe("a project stored on the v3 data model", () => {
   const migrated = () => dataModel.migrate({ version: "v3", data: stored });
 
   it("gains unset replicates and the per-replicate view state", () => {
-    expect(migrated().version).toBe("v9");
+    expect(migrated().version).toBe("v10");
     expect(migrated().data.replicateColumnRef).toBeUndefined();
     expect(migrated().data.replicateTableState).toEqual(initBlockData().replicateTableState);
   });
@@ -360,7 +383,7 @@ describe("a project stored on the v4 data model", () => {
   const migrated = (n: number | undefined) => dataModel.migrate({ version: "v4", data: stored(n) });
 
   it.each([3, 4])("raises a point count of %i to 5", (n) => {
-    expect(migrated(n).version).toBe("v9");
+    expect(migrated(n).version).toBe("v10");
     expect(migrated(n).data.minConcentrationPoints).toBe(5);
   });
 
@@ -417,7 +440,7 @@ describe("a project stored on the v5 data model", () => {
   const migrated = (r2GateEnabled: boolean) =>
     dataModel.migrate({ version: "v5", data: { ...base(), r2GateEnabled } });
   it("with the checkbox off, clears both limits", () => {
-    expect(migrated(false).version).toBe("v9");
+    expect(migrated(false).version).toBe("v10");
     expect(migrated(false).data.r2GateMin).toBeUndefined();
     expect(migrated(false).data.kdSeGateMax).toBeUndefined();
   });
@@ -465,8 +488,8 @@ describe("a project stored on the v6 data model", () => {
 describe("a project stored on the v8 data model", () => {
   const oldSource = (name: string) =>
     `{"kind":"column","name":"{\\"name\\":\\"${name}\\",\\"resolvePath\\":[\\"main\\",\\"summaryPf\\"]}","type":"Double"}`;
-  const withChart = (equation: BlockData["equation"]): BlockData => {
-    const data = initBlockData();
+  const withChart = (equation: BlockData["equation"]): BlockDataV9 => {
+    const data = { ...initBlockData(), ...LEGACY_GRAPHS };
     const graph = structuredClone(data.graphStateAffinityVsFit);
     graph.title = "mine";
     graph.optionsState!.components.x = {
@@ -486,12 +509,46 @@ describe("a project stored on the v8 data model", () => {
   });
 
   it("keeps any other chart and moves nothing else", () => {
-    const data = initBlockData();
+    const data = { ...initBlockData(), ...LEGACY_GRAPHS };
     expect(migrateV8ToV9(data)).toEqual(data);
     const { graphStateAffinityVsFit: _g, ...rest } = withChart("log_fluorescence");
     const { graphStateAffinityVsFit: _m, ...migrated } = migrateV8ToV9(
       withChart("log_fluorescence"),
     );
     expect(migrated).toEqual(rest);
+  });
+});
+
+describe("a project stored on the v9 data model", () => {
+  const stored: BlockDataV9 = {
+    ...initBlockData(),
+    ...LEGACY_GRAPHS,
+    abundanceRef: ref("abundance"),
+    concentrationColumnRef: ref("concentration"),
+    binColumnRef: ref("bin"),
+    customBlockLabel: "CD19 titration",
+    graphStateAffinityVsFit: { ...initBlockData().graphStateAffinityVsFit, title: "mine" },
+    settingsOpen: true,
+  };
+  const migrated = () => dataModel.migrate({ version: "v9", data: stored });
+
+  it("drops the titration-curves and Kd histogram chart states", () => {
+    expect(migrated().version).toBe("v10");
+    expect(Object.hasOwn(migrated().data, "graphStateTitrationCurves")).toBe(false);
+    expect(Object.hasOwn(migrated().data, "graphStateKDHistogram")).toBe(false);
+  });
+
+  it("keeps every other field", () => {
+    const { graphStateTitrationCurves: _t, graphStateKDHistogram: _k, ...rest } = stored;
+    expect(migrated().data).toEqual(rest);
+  });
+
+  it("projects the args it projected, so it does not re-run", () => {
+    expect(JSON.stringify(argsOf(migrated().data))).toBe(JSON.stringify(argsOf(stored)));
+  });
+
+  it("is absent from a new block", () => {
+    expect(Object.hasOwn(initBlockData(), "graphStateTitrationCurves")).toBe(false);
+    expect(Object.hasOwn(initBlockData(), "graphStateKDHistogram")).toBe(false);
   });
 });
