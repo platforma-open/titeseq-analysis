@@ -1,5 +1,12 @@
 # @platforma-open/platforma-open.titeseq-analysis.test
 
+## 3.0.4
+
+### Patch Changes
+
+- Updated dependencies [8a28293]
+  - @platforma-open/platforma-open.titeseq-analysis.model@3.3.0
+
 ## 3.0.3
 
 ### Patch Changes
