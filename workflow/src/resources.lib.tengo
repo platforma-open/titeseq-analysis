@@ -1,0 +1,10 @@
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+
+// The reads TSV includes one row per observation. The base covers higher
+// per-row costs on the smaller tables. Keep the previous minimum and fallback.
+fitRam := func() {
+	return f.lineCount("reads").times(2688).plus(f.gib(8)).
+		atLeast(f.gib(16)).staticFallback(f.gib(16))
+}
+
+export { fitRam: fitRam }

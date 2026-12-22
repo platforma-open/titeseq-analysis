@@ -4,6 +4,7 @@
 // runs the Python fit-curves binary, and imports its three outputs as traced PFrames.
 
 wf := import("@platforma-sdk/workflow-tengo:workflow")
+resources := import(":resources")
 exec := import("@platforma-sdk/workflow-tengo:exec")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 xsv := import("@platforma-sdk/workflow-tengo:pframes.xsv")
@@ -282,10 +283,9 @@ wf.body(func(args) {
 	execBuilder := exec.builder().
 		software(fitCurvesSw).
 		name("titeseq-fit-curves").
-		mem("16GiB").
-		cpu(4).
+		resources({ onCPU: { cpu: 4, ram: resources.fitRam() } }).
 		writeFile("params.json", canonical.encode(paramsPayload)).
-		addFile("reads.tsv", readsTsv).
+		addFile("reads.tsv", readsTsv, { tag: "reads" }).
 		arg("--reads").arg("reads.tsv").
 		arg("--params").arg("params.json").
 		arg("--out-per-clonotype").arg("per_clonotype.tsv").

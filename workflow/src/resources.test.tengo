@@ -1,0 +1,19 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+units := import("@platforma-sdk/workflow-tengo:units")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+resources := import(":resources")
+
+TestFitMemory := func() {
+	ram := resources.fitRam()
+	node := f.resolveAst(ram, { reads: ["reads.tsv"] }, ["reads.tsv", "params.json"])
+	evaluate := func(lines) {
+		return f.evaluateResource(node, { lineCount: func(files) {
+			test.isEqual(["reads.tsv"], files)
+			return lines
+		} }, "ram")
+	}
+	test.isEqual(16 * units.GiB, evaluate(1))
+	test.isEqual(16 * units.GiB, f.fallbackOf(ram))
+	test.isEqual(8 * units.GiB + 2688 * 5000000, evaluate(5000000))
+	test.isEqual(8 * units.GiB + 2688 * 60000000, evaluate(60000000))
+}
