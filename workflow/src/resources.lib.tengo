@@ -1,0 +1,29 @@
+exec := import("@platforma-sdk/workflow-tengo:exec")
+limits := import("@platforma-sdk/workflow-tengo:exec.limits")
+queues := import("@platforma-sdk/workflow-tengo:exec.constants")
+units := import("@platforma-sdk/workflow-tengo:units")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+
+// A subset can shrink reads.tsv while names, distances and mapping tables
+// stay full size. Keep the larger of the row and attached-file estimates.
+fitRam := func() {
+	return f.lineCount("reads").times(2688).atLeast(f.size().times(5)).
+		plus(f.gib(8)).atLeast(f.gib(16)).staticFallback(f.gib(16))
+}
+
+// Without OOM reporting the SDK would start at the largest retry grant.
+builder := func() {
+	cmd := exec.builder()
+	if limits.oomFallbacksSupported(queues.HEAVY_QUEUE) {
+		cmd.oomRetry()
+	}
+	return cmd
+}
+
+// Flat PT sizing preserves the first request without disabling OOM retries.
+importOptions := func(gib) {
+	ram := gib * units.GiB
+	return { splitDataAndSpec: true, cpu: 1, memSlope: 0, memFloor: ram, memIntercept: ram }
+}
+
+export { builder: builder, importOptions: importOptions, fitRam: fitRam }

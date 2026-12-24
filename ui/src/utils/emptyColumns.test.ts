@@ -1,3 +1,4 @@
+import { createPlDataTableStateV2 } from "@platforma-sdk/model";
 import type {
   PColumnSpec,
   PObjectId,
@@ -74,7 +75,7 @@ describe("seededTableState", () => {
   it("holds one entry for the source with its hidden columns; the params name the source", () => {
     const hidden = [{ type: "column" as const, id: "reason" as PObjectId }];
     const state = seededTableState('"v1"', hidden);
-    expect(state.version).toBe(9);
+    expect(state.version).toBe(createPlDataTableStateV2().version);
     expect(state.stateCache).toEqual([
       {
         sourceId: '"v1"',
