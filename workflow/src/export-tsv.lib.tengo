@@ -1,0 +1,26 @@
+pt := import("@platforma-sdk/workflow-tengo:pt")
+units := import("@platforma-sdk/workflow-tengo:units")
+
+// The high-level TSV builders only expose .mem(), which disables retries.
+// Keep their full join and empty nulls, or filter the primary before a left join.
+export func(entries, headers, axes, filter, gib) {
+	input := entries[0]
+	if !is_undefined(filter) {
+		input = pt.p.inner(input, pt.p.column("subset", filter))
+		input = pt.p.outer(input, entries[1:]...)
+	} else if len(entries) > 1 {
+		input = pt.p.full(entries...)
+	}
+	ram := gib * units.GiB
+	wf := pt.workflow().cpu(1).memSlope(0).memIntercept(ram).memFloor(ram)
+	df := wf.frame(input)
+	if is_undefined(filter) {
+		df = df.select(pt.sc.numeric().fillNull(""), pt.sc.string().fillNull(""))
+	}
+	fields := axes
+	for header in headers {
+		fields = append(fields, pt.col(header))
+	}
+	df.select(fields...).save("result.tsv")
+	return wf.run().getFile("result.tsv")
+}

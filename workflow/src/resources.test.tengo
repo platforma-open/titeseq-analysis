@@ -5,15 +5,19 @@ resources := import(":resources")
 
 TestFitMemory := func() {
 	ram := resources.fitRam()
-	node := f.resolveAst(ram, { reads: ["reads.tsv"] }, ["reads.tsv", "params.json"])
-	evaluate := func(lines) {
+	node := f.resolveAst(ram, { reads: ["reads.tsv"] }, ["reads.tsv", "params.json", "variant_names.tsv", "nt_to_aa.tsv"])
+	evaluate := func(lines, bytes) {
 		return f.evaluateResource(node, { lineCount: func(files) {
 			test.isEqual(["reads.tsv"], files)
 			return lines
+		}, size: func(files) {
+			test.isEqual(["nt_to_aa.tsv", "params.json", "reads.tsv", "variant_names.tsv"], files)
+			return bytes
 		} }, "ram")
 	}
-	test.isEqual(16 * units.GiB, evaluate(1))
+	test.isEqual(16 * units.GiB, evaluate(1, 0))
 	test.isEqual(16 * units.GiB, f.fallbackOf(ram))
-	test.isEqual(8 * units.GiB + 2688 * 5000000, evaluate(5000000))
-	test.isEqual(8 * units.GiB + 2688 * 60000000, evaluate(60000000))
+	test.isEqual(8 * units.GiB + 2688 * 5000000, evaluate(5000000, units.GiB))
+	test.isEqual(8 * units.GiB + 2688 * 60000000, evaluate(60000000, 4 * units.GiB))
+	test.isEqual(23 * units.GiB, evaluate(100, 3 * units.GiB))
 }
