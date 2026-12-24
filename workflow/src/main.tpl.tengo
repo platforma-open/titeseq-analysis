@@ -190,11 +190,9 @@ wf.body(func(args) {
 	}
 
 	// The sample columns fill the rows of the filtered abundance when a subset is active.
-	reads := [pt.p.column("reads", columns.getColumn("abundance"))]
-	headers := ["reads"]
+	reads := [{header: "reads", column: columns.getColumn("abundance")}]
 	addReadsColumn := func(column, header) {
-		reads = append(reads, pt.p.column(header, column))
-		headers = append(headers, header)
+		reads = append(reads, {header: header, column: column})
 	}
 	addReadsColumn(columns.getColumn("concentration"), "concentration")
 	if hasBin {
@@ -212,7 +210,7 @@ wf.body(func(args) {
 	if hasBinFluorescence {
 		addReadsColumn(columns.getColumn("binFluorescence"), "bin_fluorescence")
 	}
-	readsTsv := exportTsv(reads, headers, [
+	readsTsv := exportTsv(reads, [
 		pt.sc.axis(abundanceSpec.axesSpec[0]).alias("sampleId"),
 		pt.sc.axis(abundanceSpec.axesSpec[1]).alias("clonotypeKey")
 	], filterColumn, 16)
@@ -312,17 +310,14 @@ wf.body(func(args) {
 		if is_undefined(label) && is_undefined(sequence) {
 			return undefined
 		}
-		entries := []
 		names := []
 		if !is_undefined(label) {
-			entries = append(entries, pt.p.column("variantId", label))
-			names = append(names, "variantId")
+			names = append(names, {header: "variantId", column: label})
 		}
 		if !is_undefined(sequence) {
-			entries = append(entries, pt.p.column("sequence", sequence))
-			names = append(names, "sequence")
+			names = append(names, {header: "sequence", column: sequence})
 		}
-		file := exportTsv(entries, names, [pt.sc.axis(axis).alias("key")], undefined, 4)
+		file := exportTsv(names, [pt.sc.axis(axis).alias("key")], undefined, 4)
 		return { file: file, label: label, sequence: sequence }
 	}
 	variantNames := namesTable(abundanceSpec.axesSpec[1], columns.getColumns("variantLabels"),
@@ -331,7 +326,7 @@ wf.body(func(args) {
 		execBuilder.addFile("variant_names.tsv", variantNames.file).arg("--variant-names").arg("variant_names.tsv")
 	}
 	keyTable := func(column, header, ...axes) {
-		return exportTsv([pt.p.column(header, column)], [header], axes, undefined, 4)
+		return exportTsv([{header: header, column: column}], axes, undefined, 4)
 	}
 	distanceTable := func(column, axis) {
 		return keyTable(column, "distance", pt.sc.axis(axis).alias("key"))
